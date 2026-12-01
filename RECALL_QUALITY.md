@@ -11,6 +11,64 @@ synchronization. Earlier candidate-only restrictions below describe their
 dated stages. Hermes stays on the accepted 0.21.5 host; no Actions, model,
 budget, SOUL, canonical-history or other-plugin change is authorized here.
 
+## 2026-12-01 selected-original and follow-up maintenance
+
+Owner authorized absorption, local comparison, then merge/deployment on positive
+results. Baseline is public/installed `e307e395` (tree `68b696ba`); donor is
+read-only release `32db3acc`. This is Continuity-only maintenance on the same
+accepted `.21.5@06501c3` host, not host-version migration.
+
+The four new comparison methods reproduce the old implementation's gaps
+(six failed assertions, no harness errors):
+
+| Neutral case | Old source | New behavior |
+| --- | --- | --- |
+| 311-character parcel original, condition at end | condition clipped despite spare room | complete original, one copy; other three groups retained |
+| `那台届时几点、去哪儿取？` | preceding subject not searched | bounded visible subject retained; named new-object negatives unchanged |
+| explicit switch from order AA-123 to a named umbrella | old order borrowed as context | new subject used; quoted/hypothetical/detail-only negatives keep original topic |
+| Rivo ferry + incidental `大家都觉得他们太草率` | top four all incidental topics | ferry record reaches top four; direct and feeling-question positives retained |
+
+Exact short-group text is whitespace-normalized and role-labelled, at most
+480 characters. All eligible 220-character previews are reserved first; only
+remaining output room can replace one with its full original. Tighter budgets
+keep the same selected groups and revert to original excerpts, not duplicated
+text. The same H13 group proof is revalidated; bodies are never persisted in
+receipts or checkpoints by this recall path. Native query/admission/workset,
+four-group and shared output limits are unchanged. Record timestamps are
+explicitly utterance time, not appointment or handover time.
+
+The new real-host case runs four questions through actual discovery,
+`AIAgent.run_conversation`, native search, captured final SDK bodies and real
+post-settlement/SQLite readback, with manager reload between turns. It checks
+four body-free delivery receipts and rejects any auxiliary recall call. Provider
+responses are substitutes, not evidence of natural model answer quality.
+
+Intermediate results remain part of the record: the longer date explanation
+initially made the existing 800-character calendar-page test fail on both
+interpreters. Redundant header wording was shortened, not the test weakened or
+budget increased. A first paired materialization missed its already accepted
+test-only fixture patches; those two failures were corrected in the disposable
+fixture, not in product classification. A new multi-question attempt using the
+16-MiB image fixture hit `native_search_sqlite_toobig` on the short-Chinese
+follow-up. It was safely refused. This maintenance does not fix or qualify that
+combination. The quality case uses ordinary 64-KiB images; the original separate
+16-MiB image / live-hole / reload / calendar / provider-error regression remains.
+
+Final focused selection: **63/63, zero skips** on Python 3.11.15 (114.921 s)
+and Python 3.12.13 (119.174 s). Paired native entrypoints: **6/6** on each
+(9.177 / 12.805 s), using the unchanged accepted .21.5 test-only fixtures in
+disposable copies. Ruff and diff checks pass. No Actions, forced live
+compression, provider/QQ canary or corpus changes form part of this maintenance.
+Exact installed source and health belong in the dated private Assembly receipt.
+
+Broad replay on 3.11: **357 tests / 352 passed / 4 failed / 1 conditional skip**,
+162.958 s. The same four native `plugin_id` trace-fixture mismatches listed in
+the November record remain red. No trace field or assertion was weakened.
+An earlier broad process was terminated after a SQLite mutex wait; a diagnostic
+repeat completed with the counts above. The untouched predecessor's isolated
+continuous-append case also passes (3.449 s). The first stall's cause remains
+unattributed; it is not counted as a successful run or called a repaired bug.
+
 ## 2026-11-15 maintenance and deployment qualification
 
 Donor release `5a5f77f1ef26c75fa85184ead5d7951c2e344b05` adds original-query

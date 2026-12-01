@@ -1,5 +1,33 @@
 # Provenance
 
+## 2026-12-01 bounded recall-evidence maintenance
+
+Read-only donor release: `32db3acc3323e01bc24cb8bf75d6673599632221`.
+This adapts three behaviors to the existing Hermes recall owner:
+
+- `conversation_cache.py::_rank_history_candidates`, change `5f0d3a10`:
+  multi-clause questions share weight across overlapping fragments; literal
+  words keep their vote. Hermes retains exact Latin identifiers, primary/context
+  interleaving and native admission; no single-character backoff is added.
+- `history_progressive_read.py`, changes `1424569f` / `6829c63f` / `f0d019ce`:
+  full-match time/place ellipses and explicit human-owned topic handoff.
+  Quoted/hypothetical handoffs and bare-detail questions do not replace the
+  preceding topic. No Warm hints or generated aliases are imported.
+- The same owner's `048f46ae` / `1893059a` / `0ddacb9d`: selected short
+  originals can use spare output room after all deliverable previews have been
+  reserved. Hermes replaces, rather than repeats, a role-labelled preview with
+  its whitespace-normalized complete visible group (at most 480 characters).
+  The existing source proof remains authoritative. Donor JSON/ref packing and
+  replay metadata are unnecessary for Hermes's whole-overlay budget guard and
+  are not copied.
+
+The utterance-time clarification follows request-contract change `42dae7c6`:
+record timestamps are not appointment or handover dates. No source timestamp
+is rewritten. Checkpoint formats, CAS, H13, native search, query/group limits,
+output budget and optional auxiliary mode remain unchanged. The mother JSONL
+store, revised tool protocols, Daily/Dreaming changes and product data are not
+ported. Original extraction authorization, attribution and notices remain.
+
 ## 2026-11-15 current-question and reference-boundary maintenance
 
 Read-only donor release: `5a5f77f1ef26c75fa85184ead5d7951c2e344b05`.
