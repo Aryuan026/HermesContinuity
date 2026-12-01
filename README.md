@@ -109,9 +109,16 @@ its own search and ranking route; contextual hints cannot replace its terms or
 consume all candidate positions. Quoted references keep object, time,
 completion and speaker relationships distinct: an old assistant inference is
 not human confirmation.
+Full-match time/place follow-ups can borrow the preceding visible subject;
+an explicit human topic handoff uses the newly named subject instead. Compound
+questions reduce overlapping fragment votes without inventing aliases.
 Up to 24 complete verified groups are hydrated within 2,048 rows / 4 MiB.
 Bounded relevance ranking then delivers at most four role-labelled original-text
 passages, with visible ellipses, rather than a generated recall summary. The
+already selected short originals (at most 480 role-labelled characters) may
+replace their previews only in spare output budget, without displacing other
+selected groups. Record time labels mean the date of the utterance, not the
+date of an appointment or handover. The
 existing group owner keeps the unfinished tail outside the complete-group pool;
 older user-only groups are not blanket-excluded. This is **lexical retrieval,
 not semantic confirmation**. A resource-limited query may leave other verified

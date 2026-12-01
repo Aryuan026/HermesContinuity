@@ -35,6 +35,78 @@ class Index:
 
 
 class LexicalUnitTests(unittest.TestCase):
+    def test_selected_short_original_uses_spare_room_without_displacing_other_groups(self):
+        human = ("Chrysanthemum parcel was ready at the south desk. "
+                 + "The note already recorded each checked label. " * 5
+                 + "Only bring proof of collection.")
+        index = Index([group("parcel", human, "Got it."),
+                       *[group(f"other-{n}", "Chrysanthemum parcel label", "Keep this evidence.") for n in range(3)]])
+        result = self.build(index, "Where is the chrysanthemum parcel?")
+        self.assertEqual(set(result["source_ids"]), {"parcel", "other-0", "other-1", "other-2"})
+        self.assertIn(human, result["body"])
+        self.assertEqual(result["body"].count("Chrysanthemum parcel was ready"), 1)
+        self.assertIn("original_scope=complete_group", result["body"])
+        self.assertIn("Record time is when the statement was spoken", result["body"])
+        self.assertEqual([p["group_id"] for p in result["source_proof"]["groups"]], result["source_ids"])
+        tight = asyncio.run(recall.build_recall(index, self.auxiliary,
+            session_id="test-session", query="Where is the chrysanthemum parcel?",
+            reference_at="2026-08-30T00:00:00+00:00", source_token_limit=24000,
+            output_token_limit=len(result["body"])-20,
+            estimate_messages=lambda messages: sum(len(str(m["content"])) for m in messages)))
+        self.assertEqual(tight["source_ids"], result["source_ids"])
+        self.assertNotIn("Only bring proof of collection.", tight["body"])
+        self.assertIn("…", tight["body"])
+        self.auxiliary.assert_not_called()
+
+    def test_elliptical_time_place_followups_keep_named_object_boundaries(self):
+        previous = "我预订的是南市的霜影那台。"
+        for question in ("那台届时几点、去哪儿取？", "这件具体哪天、从哪里出发？"):
+            with self.subTest(question=question):
+                queries, _, context, _ = recall._search_queries(question, previous)
+                self.assertIn("霜影", context)
+                self.assertNotIn("霜影那", context)
+                self.assertTrue(queries)
+                result = self.build(Index([group("camera", "南市霜影", "周四下午三点，南馆取。")]),
+                                    question, recent_query=previous)
+                self.assertIn("周四下午三点", result["body"])
+        for question in ("那件皮衣到时候哪天、去哪里拿？", "那件到时候去哪儿取滤镜？"):
+            self.assertFalse(recall._search_queries(question, previous)[2])
+        self.assertIn("预订的是南市那台相机", recall._search_queries("它在哪儿？", "我预订的是南市那台相机。")[2])
+
+    def test_explicit_handoff_does_not_borrow_the_set_aside_topic(self):
+        previous = "我查的是工单 AA-123，收好了。"
+        for question in ("先放下 AA-123，我改问豆青折伞，它是谁送的？",
+                         "它的事先放一放。我现在只问豆青折伞。它是谁送的？"):
+            context = recall._search_queries(question, previous)[2]
+            self.assertIn("豆青折伞", context)
+            self.assertNotIn("aa-123", context)
+        for question in ("它是谁送的？", "我现在只问价格，它是多少钱？", "我现在改问颜色，它是什么颜色？",
+                         "我现在只问你呀，它是谁送的？", "我想问一下，它是谁送的？",
+                         "先放下 AA-123，我想问你呀，它是谁送的？",
+                         "不是我说的，我想问问你呀，它是谁送的？",
+                         "林舟说“先放下 AA-123，我改问豆青折伞”。它是谁送的？",
+                         "假如它的事先放一放，我现在只问豆青折伞。它是谁送的？",
+                         "那件后来呢？什么时候去取已经敲定了吗？"):
+            with self.subTest(question=question):
+                self.assertIn("aa-123", recall._search_queries(question, previous)[2])
+
+    def test_compound_question_does_not_lose_subject_to_overlapping_asides(self):
+        groups = [group(key, human, answer) for key, human, answer in (
+            ("ferry", "Rivo 今天贴了班船换班通知。", "Rivo 班船改到周四。"),
+            ("feeling", "那天我心里空了一块。", "最后一班渡船走了，我舍不得老船长。"),
+            ("road", "广场开挖，大家都觉得他们太草率。", "要绕行。"),
+            ("match", "球队换人，大家都觉得他们没商量好。", "周末再看。"),
+            ("workshop", "工作坊延期，我也觉得他们太草率。", "门票退了。"),
+            ("hall", "展馆搬了，大家都觉得他们没沟通。", "下次再约。"),
+            ("park", "公园封了，大家都觉得他们动作快。", "要绕路。"),
+            ("shed", "雨棚拆了，大家都觉得他们没想好。", "等新棚子。"))]
+        result = self.build(Index(groups), "Rivo 要调整班船了，大家都觉得他们太草率。")
+        self.assertIn("ferry", result["source_ids"])
+        for query in ("Rivo 班船", "听说 Rivo 又调整了班船，我那天为什么说心里空了一块？"):
+            result = self.build(Index(groups), query)
+            self.assertIn("ferry", result["source_ids"])
+        self.assertIn("feeling", result["source_ids"])
+
     def test_recall_outside_checkpoint_does_not_change_checkpoint_receipt_sources(self):
         runtime = runtime_module.ContinuityRuntime(SimpleNamespace(history_index=SimpleNamespace(
             db=SimpleNamespace(search_history_matches=lambda: None))), None)

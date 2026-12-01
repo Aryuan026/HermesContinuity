@@ -11,7 +11,7 @@ from test_recall import RecallLlm
 
 @unittest.skipUnless(host.HOST_AVAILABLE and (host.HERMES_ROOT / "hermes_history_content.py").is_file(),
                      "requires streamed history plus bounded native search")
-class RealHostRecallTests(unittest.TestCase):
+class _RealHostRecallFixture(unittest.TestCase):
     historical_image_bytes = 16 * 1024 * 1024
     tearDown = host.RealHostLongHistoryV3Tests.tearDown
     _agent = host.RealHostLongHistoryV3Tests._agent
@@ -46,6 +46,66 @@ class RealHostRecallTests(unittest.TestCase):
         self.session_db.append_message("long-mouth", "assistant", "12万元，尚未确认")
         self.llm = RecallLlm()
 
+
+class RealHostRecallQualityTests(_RealHostRecallFixture):
+    # The multi-query quality matrix uses normal historical images. The
+    # separate giant-value path below retains its original 16-MiB fixture.
+    historical_image_bytes = 65536
+
+    def test_recall_improvements_reach_final_body_and_body_free_settlement(self):
+        original = ("Chrysanthemum parcel was ready at the south desk. "
+                    + "The note already recorded each checked label. " * 5
+                    + "Only bring proof of collection.")
+        for human, answer in ((original, "Got it."), ("南市霜影", "周四下午三点，南馆取。"),
+                              ("豆青折伞", "林舟送的，不是工单附件。"),
+                              ("Rivo 班船换班通知", "Rivo 班船改到周四。")):
+            self.session_db.append_message("long-mouth", "user", human)
+            self.session_db.append_message("long-mouth", "assistant", answer)
+        bodies = []
+        def provider(request, *, on_first_delta=None):
+            with host.relay_llm.provider_body_scope(request):
+                bodies.append(request)
+                return host._provider_response()
+        with (
+            patch.object(host.AIAgent, "_create_openai_client", lambda *_a, **_kw: SimpleNamespace()),
+            patch.object(host.ssl_guard, "verify_ca_bundle_with_fallback", lambda: None),
+            patch.object(host.model_metadata, "get_model_context_length", lambda *_a, **_kw: 128000),
+            patch.object(host.context_compressor, "get_model_context_length", lambda *_a, **_kw: 128000),
+            patch("agent.plugin_llm.PluginLlm.acomplete", side_effect=AssertionError("no recall auxiliary")),
+            patch.object(host.relay_runtime, "resolve_execution_context", lambda _sid: (None, None, None)),
+            patch.object(host.relay_runtime.SESSION_COORDINATOR, "acquire_conversation",
+                         side_effect=self._acquire_without_relay),
+            patch.object(host.relay_runtime.SESSION_COORDINATOR, "finalize_conversation", lambda **_kw: None),
+        ):
+            for number, (question, previous, expected) in enumerate((
+                ("Where is the chrysanthemum parcel?", "", original),
+                ("那台届时几点、去哪儿取？", "我预订的是南市的霜影那台。", "周四下午三点，南馆取。"),
+                ("先放下 AA-123，我改问豆青折伞，它是谁送的？", "工单 AA-123", "林舟送的"),
+                ("Rivo 要调整班船了，大家都觉得他们太草率。", "", "Rivo 班船改到周四。"),
+            )):
+                host.plugins.discover_plugins()
+                self._prepare_index()
+                agent = self._agent()
+                self.agents.append(agent)
+                agent._interruptible_streaming_api_call = provider
+                history = ([{"role": "user", "content": previous},
+                            {"role": "assistant", "content": "接着说。"}] if previous else [])
+                result = agent.run_conversation(question, conversation_history=history, task_id=f"improvement-{number}")
+                self.assertEqual(result["final_response"], "long-history answer")
+                self.assertIn(expected, repr(bodies[-1]), self._diagnostics())
+                self.assertIn("record_time=", repr(bodies[-1]))
+                self.assertNotIn("data:image/", repr(bodies[-1]))
+                ledger = next((self.home / "plugin-data").glob("*/continuity.sqlite3"))
+                with sqlite3.connect(ledger) as connection:
+                    receipts = connection.execute("SELECT status,hashes_json FROM continuity_receipts").fetchall()
+                self.assertEqual(len(receipts), number+1, self._diagnostics())
+                self.assertTrue(all(r[0] == "delivered_recall" for r in receipts))
+                self.assertNotIn(expected, repr(receipts))
+                host.plugins._reset_plugin_managers_for_tests()
+                host.hermes_config._config_cache = None
+
+
+class RealHostRecallTests(_RealHostRecallFixture):
     def test_real_entrypoint_recall_settlement_reload_and_provider_error(self):
         bodies = []
         def provider(request, *, on_first_delta=None):

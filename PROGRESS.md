@@ -1,5 +1,27 @@
 # Progress
 
+## 2026-12-01 — bounded recall improvements locally qualified
+
+Absorbed the reviewed mother `32db3acc` behaviors: complete selected short
+originals in spare output room, full-match time/place follow-ups and explicit
+topic handoff, plus compound-query fragment weighting. Record time is labelled
+as utterance time. All previous source/H13/CAS/checkpoint/native-search/output
+limits remain; no host upgrade, auxiliary enablement or Actions.
+
+Old `e307e395` fails all four new comparison methods (six assertions); the
+candidate passes the final 63-test selection on Python 3.11.15 / 3.12.13,
+zero skips (114.921 / 119.174 s). Native paired replay is 6/6 on each version
+(9.177 / 12.805 s). New real Agent tests capture four final SDK bodies and
+body-free post-settlement receipts across manager reload. Providers are
+substitutes, not natural answer-quality evidence. Intermediate failures and
+the separately unqualified giant-value/short-Chinese search combination remain
+in [the verification record](RECALL_QUALITY.md).
+
+Owner authorized normal PR/merge, Continuity-only pinned Tencent installation
+and Assembly synchronization after these positive checks. Target source,
+manual restart and health readback are recorded separately in the private
+Assembly; this source entry alone is not a deployment receipt.
+
 ## 2026-11-15 — recall maintenance qualified for owner-authorized delivery
 
 Current question and contextual hints retain separate search/admission/ranking
