@@ -1,5 +1,17 @@
 # Provenance
 
+## 2026-12-16 optional recall failure handling
+
+Read-only donor AsherieSystem `39c2874b029009355a3f0dedd1e53f5a54c890af`,
+PR #836 (`fd4b94e2`): adapted `history_progressive_read.recall_history_for_question`,
+the input checks in `question_recall`, and a bounded subset of the named-change
+ordering in `_fallback_updates` / `history_appointment_sources`. The older
+`ddfb1e9a` rolling compiler and its summary contract are not the question
+recall owner and are unchanged. See [the verification record](RECALL_QUALITY.md).
+
+Hermes keeps its own two-call JSON protocol, native search and group proof;
+there is no Home store, cross-client cache, new model binding or tool import.
+
 ## 2026-12-01 bounded recall-evidence maintenance
 
 Read-only donor release: `32db3acc3323e01bc24cb8bf75d6673599632221`.

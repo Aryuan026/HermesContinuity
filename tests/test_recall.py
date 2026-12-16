@@ -133,6 +133,44 @@ class RecallTests(unittest.TestCase):
         self.assertFalse(any(key[0] is self.runtime._budget_identity
                              for key in runtime_module.ACTIVE_WORKSETS._leases))
 
+    def test_slow_selector_uses_remaining_time_and_retry_reuses_fallback(self):
+        timeouts = []
+        complete = self.llm.acomplete
+
+        async def slow(messages, **kwargs):
+            timeouts.append(kwargs["timeout"])
+            if len(timeouts) == 1:
+                await asyncio.sleep(0.01)
+                return await complete(messages, **kwargs)
+            await asyncio.sleep(3)
+
+        self.runtime.summary_timeout_seconds = 1
+        self.llm.acomplete = slow
+        wire = request("樱桃项目预算")
+        projected = project(self.runtime, wire, session="session-1")
+        self.assertIn("12万元", repr(projected), self.runtime.status_command())
+        self.assertTrue(0 < timeouts[1] < timeouts[0] <= .75)
+        status = json.loads(self.runtime.status_command())
+        self.assertEqual(status["recall_reason_counts"], {"recall_auxiliary_timeout": 1})
+        self.assertEqual(status["recall_status_counts"], {"lexical_fallback": 1})
+        self.assertEqual(self.rows(), [])
+        retry = project(self.runtime, wire, session="session-1", api="request-2")
+        self.assertEqual(projected["request"], retry["request"])
+        self.assertEqual(len(timeouts), 2)
+
+    def test_fallback_obeys_conversation_time_and_rejects_rewritten_evidence(self):
+        self.runtime.plugin_llm = None
+        self.assertIsNone(project(self.runtime, request("今天说过的樱桃项目预算"), session="session-1"))
+        wire = request("樱桃项目预算")
+        projected = project(self.runtime, wire, session="session-1", turn="new")
+        self.assertIn("12万元", repr(projected), self.runtime.status_command())
+        self.writer._execute_write(lambda c: c.execute(
+            "UPDATE messages SET content='changed' WHERE content='12万元，尚未确认'"))
+        _, received = execute(self.runtime, projected["request"], wire, session="session-1", turn="new")
+        post(self.runtime, session="session-1", turn="new")
+        self.assertEqual(received, [wire])
+        self.assertEqual(self.rows(), [])
+
     def test_final_body_budget_removes_only_recall_before_provider(self):
         wire = request("樱桃项目预算")
         projected = project(self.runtime, wire, session="session-1", context_window_tokens=2000)

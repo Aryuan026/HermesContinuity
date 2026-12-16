@@ -11,6 +11,48 @@ synchronization. Earlier candidate-only restrictions below describe their
 dated stages. Hermes stays on the accepted 0.21.5 host; no Actions, model,
 budget, SOUL, canonical-history or other-plugin change is authorized here.
 
+## 2026-12-16 optional helper failure parity (source only)
+
+Against `ecf88b59`, the new comparisons exposed lost verified excerpts on
+planning/selection failures. Missing transport, timeout, bad Unicode, malformed
+protocol, incomplete finish, inadmissible selection input or a fabricated ID
+can now produce **lexical, unconfirmed** quotes. Valid empty results stay empty.
+Cancellation and owner read/proof failures do not start another search.
+The helper calls share a deadline with up to one second (at most 25%) reserved
+for local work. This is not a hard wall-clock bound on synchronous SQLite.
+
+Planning failure uses the ordinary lexical query and eligible prior subject.
+After planning, one pool shares the existing three query slots between literal
+question, eligible subject and planned keywords. On selector failure only
+the original lexical terms rank that pool, not generated synonyms. A verified
+plan's single time range intersects the explicit conversation window and the
+as-of cutoff. Calendar pages bypass the helper. There is no second hydration,
+per-topic Home scan or guarantee of identical candidate coverage under saturation.
+
+Both lexical modes can put a later named user-role correction before an older
+titled quote. A detected dependency that does not fit also excludes the old
+quote. This is a narrow ordering hint, not recognition of arbitrary aliases,
+implicit reversals, mixed independent time ranges or authorization. The
+successful helper still returns a summary linked to group IDs, not Home's
+passage addresses. Neither IDs nor delivery certify a summary's factuality.
+
+Local Python 3.11 and 3.12 on the same 29-artifact host (`06501c3`):
+
+- 112/113 each across lexical, timeline, recall, runtime, plugin registration,
+  H13 v3 and real-host recall. All seven new methods passed. Both versions
+  retained the raw runtime carrier-replacement fixture failure. The separate
+  raw paired entrypoint also lacked the Global Hot marker. Both reproduced
+  on the unmodified baseline. Relay scope cleanup warnings were observed in
+  the combined runs; attribution remains open.
+- Disposable .21.5 fixture adaptations: runtime + paired entrypoint 44/44 and
+  paired replay 6/6 each. The obsolete diagnostic-only hunk for
+  `test_real_host_recall.py` did not apply and was excluded, leaving that file
+  unmodified by the fixture. Product origin and unprojection behavior unchanged.
+- Real discovery and Agent, substitute helper and final SDK, temporary SQLite:
+  rejected invented ID → actual original in final body → body-free receipt;
+  manager reload → normal semantic selection → second receipt. No checkpoint.
+  This does not measure live provider relevance, QQ or availability.
+
 ## 2026-12-01 selected-original and follow-up maintenance
 
 Owner authorized absorption, local comparison, then merge/deployment on positive

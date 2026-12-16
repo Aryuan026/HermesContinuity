@@ -52,6 +52,58 @@ class RealHostRecallQualityTests(_RealHostRecallFixture):
     # separate giant-value path below retains its original 16-MiB fixture.
     historical_image_bytes = 65536
 
+    def test_auxiliary_failure_reaches_final_body_and_settles_only_originals(self):
+        config = self.home / "config.yaml"
+        config.write_text(config.read_text().replace("        source_token_limit: 1000",
+            "        source_token_limit: 1000\n        recall_auxiliary_enabled: true"))
+        bodies = []
+
+        def provider(request, *, on_first_delta=None):
+            with host.relay_llm.provider_body_scope(request):
+                bodies.append(request)
+                return host._provider_response()
+
+        async def auxiliary(_plugin_llm, messages, **kwargs):
+            return await self.llm.acomplete(messages, **kwargs)
+
+        with (
+            patch.object(host.AIAgent, "_create_openai_client", lambda *_a, **_kw: SimpleNamespace()),
+            patch.object(host.ssl_guard, "verify_ca_bundle_with_fallback", lambda: None),
+            patch.object(host.model_metadata, "get_model_context_length", lambda *_a, **_kw: 128000),
+            patch.object(host.context_compressor, "get_model_context_length", lambda *_a, **_kw: 128000),
+            patch("agent.plugin_llm.PluginLlm.acomplete", new=auxiliary),
+            patch.object(host.relay_runtime, "resolve_execution_context", lambda _sid: (None, None, None)),
+            patch.object(host.relay_runtime.SESSION_COORDINATOR, "acquire_conversation",
+                         side_effect=self._acquire_without_relay),
+            patch.object(host.relay_runtime.SESSION_COORDINATOR, "finalize_conversation", lambda **_kw: None),
+        ):
+            for number, invalid in enumerate((True, False)):
+                self.llm = RecallLlm(invalid_id=invalid)
+                host.plugins.discover_plugins()
+                self._prepare_index()
+                agent = self._agent()
+                self.agents.append(agent)
+                agent._interruptible_streaming_api_call = provider
+                result = agent.run_conversation("之前樱桃项目的预算定了吗？",
+                    conversation_history=[], task_id=f"assisted-{number}")
+                self.assertEqual(result["final_response"], "long-history answer")
+                self.assertEqual(self.llm.calls, ["thread_continuity_recall_query", "thread_continuity_recall_summary"])
+                body = repr(bodies[-1])
+                self.assertIn("12万元", body, self._diagnostics())
+                self.assertEqual("semantic selection unconfirmed" in body, invalid)
+                self.assertEqual("樱桃项目预算12万元" in body, not invalid)
+                self.assertNotIn("invented-id", body)
+                ledger = next((self.home / "plugin-data").glob("*/continuity.sqlite3"))
+                with sqlite3.connect(ledger) as connection:
+                    rows = connection.execute("SELECT status,source_ids_json,hashes_json FROM continuity_receipts").fetchall()
+                    self.assertEqual(connection.execute("SELECT COUNT(*) FROM continuity_checkpoints_v3").fetchone()[0], 0)
+                self.assertEqual(len(rows), number+1, self._diagnostics())
+                self.assertTrue(all(row[0] == "delivered_recall" for row in rows))
+                self.assertNotIn("12万元", repr(rows))
+                self.assertNotIn("invented-id", repr(rows))
+                host.plugins._reset_plugin_managers_for_tests()
+                host.hermes_config._config_cache = None
+
     def test_recall_improvements_reach_final_body_and_body_free_settlement(self):
         original = ("Chrysanthemum parcel was ready at the south desk. "
                     + "The note already recorded each checked label. " * 5

@@ -35,6 +35,85 @@ class Index:
 
 
 class LexicalUnitTests(unittest.TestCase):
+    def assisted(self, index, replies, question="它的保修还有多久？", **kwargs):
+        self.model = AsyncMock(side_effect=replies)
+        return asyncio.run(recall.build_recall(index, self.model, auxiliary_enabled=True,
+            session_id="test-session", query=question, recent_query="刚才说的是画框。",
+            reference_at="2026-08-30T00:00:00+00:00",
+            estimate_messages=lambda messages: sum(len(str(m["content"])) for m in messages),
+            source_token_limit=24000, output_token_limit=2048, **kwargs))
+
+    def test_auxiliary_failure_preserves_four_verified_contextual_originals(self):
+        groups = [group(str(n), "画框的记录" + "保留票据。" * 48 + f"到期日{n}。", "知道了。")
+                  for n in range(4)]
+        groups.append(group("noise", "蓝鹊", "无关事项"))
+        expected = self.build(Index(groups), "它的保修还有多久？", recent_query="刚才说的是画框。")
+        self.assertEqual(len(expected["source_ids"]), 4)
+        plan = {"content": json.dumps(dict(queries=["蓝鹊"], start_at=None, end_at=None))}
+        for replies in ([TimeoutError()], [RuntimeError("private failure")], [{"content": "bad"}],
+                        [{"content": json.dumps(dict(queries=["\ud800X"], start_at=None, end_at=None))}],
+                        [plan, TimeoutError()], [plan, {"status": "incomplete"}],
+                        [plan, {"content": '{"selected_group_ids":["fake"],"summary":"invented"}'}]):
+            with self.subTest(replies=replies):
+                index = Index(groups)
+                got = self.assisted(index, replies)
+                self.assertEqual(got["source_proof"], expected["source_proof"])
+                self.assertEqual(got["source_ids"], expected["source_ids"])
+                self.assertIn("到期日0", got["body"])
+                self.assertIn("unconfirmed", got["body"])
+                for text in ("蓝鹊", "invented", "private failure"):
+                    self.assertNotIn(text, repr(got))
+                self.assertEqual(index.validated, [got["source_proof"]])
+                self.assertEqual(len(index.calls), 1)
+                self.assertLessEqual(len(index.calls[0][1]), 3)
+                self.assertEqual(self.model.await_count, len(replies))
+
+    def test_assisted_empty_cancellation_and_owner_errors_are_not_failover(self):
+        index = Index([group("f", "画框", "已退。")])
+        plan = {"content": json.dumps(dict(queries=["画框"], start_at=None, end_at=None))}
+        self.assertIsNone(self.assisted(index, [{"content": json.dumps(dict(queries=[], start_at=None, end_at=None))}]))
+        with self.assertRaises(asyncio.CancelledError):
+            self.assisted(index, [asyncio.CancelledError()])
+        self.assertFalse(index.calls)
+        self.assertIsNone(self.assisted(index, [plan, {"content": '{"selected_group_ids":[],"summary":""}'}]))
+        with patch.object(index, "read_recall", side_effect=OSError("offline")) as read:
+            with self.assertRaises(OSError):
+                self.assisted(index, [plan])
+            read.assert_called_once()
+        with patch.object(index, "validate_recall", side_effect=ValueError("recall_source_changed")) as check:
+            with self.assertRaisesRegex(ValueError, "recall_source_changed"):
+                self.assisted(index, [plan, TimeoutError()])
+            check.assert_called_once()
+
+    def test_named_change_survives_noise_and_tight_fallback_without_inventing_authority(self):
+        question = "你还记得星桥委托还需要继续吗？"
+        original = group("order", "星桥委托，继续办理。", "收到。")
+        update = group("withdrawal", "星桥已撤回，停止办理。", "好。", "2026-08-29T13:00:00+00:00")
+        noise = [group(str(i), "星桥委托还需要哪些材料？", "我不确定。") for i in range(5)]
+        later = [group("other", "星桥海报已经撤回。", "好。", "2026-08-29T14:00:00+00:00"),
+                 group("uncertain", "星桥委托恢复办理了吗？", "星桥委托恢复办理了。", "2026-08-29T15:00:00+00:00")]
+        plan = {"content": json.dumps(dict(queries=["星桥委托"], start_at=None, end_at=None))}
+        for replies in (None, [TimeoutError()], [plan, TimeoutError()]):
+            index = Index([*noise, original, update, *later])
+            result = (self.build(index, question) if replies is None else self.assisted(index, replies, question))
+            self.assertEqual(result["source_ids"][:2], ["withdrawal", "order"])
+            self.assertIn("[user] 星桥已撤回", result["body"])
+            self.assertLess(result["body"].index("星桥已撤回"), result["body"].index("星桥委托，继续"))
+
+        # The old instruction still fits, but its update cannot be admitted.
+        update["messages"][1]["content"] = "x" * 25000
+        self.assertIsNone(self.assisted(Index([original, update]), [TimeoutError()], question))
+
+    def test_selector_keeps_planned_bounds_and_original_question_cutoff(self):
+        index = Index([group("f", "画框", "已退。")])
+        plan = {"content": json.dumps(dict(queries=["画框"], start_at="2026-08-29T18:00:00+08:00",
+                                            end_at="2026-10-01T00:00:00+00:00"))}
+        self.assisted(index, [plan, TimeoutError()], "昨天说过的画框在哪里？")
+        self.assertEqual(len(index.calls), 1)
+        self.assertEqual(index.calls[0][2]["start_at"], "2026-08-29T10:00:00+00:00")
+        self.assertEqual(index.calls[0][2]["end_at"], "2026-08-29T23:59:59.999999+00:00")
+        self.assertEqual(self.model.await_count, 2)
+
     def test_selected_short_original_uses_spare_room_without_displacing_other_groups(self):
         human = ("Chrysanthemum parcel was ready at the south desk. "
                  + "The note already recorded each checked label. " * 5

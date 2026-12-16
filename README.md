@@ -126,8 +126,12 @@ hits usable, explicitly labelled incomplete coverage; no hits plus a failed
 query remains a failure, not an empty history. Source changes and corruption
 still reject delivery.
 
-Set `recall_auxiliary_enabled: true` explicitly to retain the previous two-call
-lexical recall path: keyword/time planning, then candidate selection and summary. The
+Set `recall_auxiliary_enabled: true` explicitly for keyword/time planning, then
+candidate selection and summary. A missing, slow or malformed helper now falls
+back to **unconfirmed lexical excerpts**. A valid empty plan or selection stays
+empty. A failed selector reuses the one verified candidate pool; it does not
+open a second search budget. The original question and a qualifying previous
+subject take query slots before extra planned synonyms. The
 switch concerns only question-driven recall; rolling continuity summaries are
 unchanged. See [the donor mapping and verification record](RECALL_QUALITY.md).
 Selected installations and target readback are tracked separately in the
@@ -168,14 +172,16 @@ or persisted recall body. Selected source IDs/hashes are recorded only after
 verified post-settlement. Recall-only delivery never CASes a checkpoint or
 advances retirement. Empty lexical searches, unproven, failed or over-budget recall leave the
 native request / valid rolling bridge intact. `/continuity-status` distinguishes
-`selected`, `empty`, `failed`, a missing search seam, and the auxiliary switch.
+`selected`, `lexical_fallback`, `empty`, `failed`, a missing search seam, and
+the auxiliary switch. A fallback reason is not evidence of delivery.
 With the switch off there are zero recall model calls. With it on, lexical planning
 adds one bounded auxiliary call per new indexed turn; nonempty candidates can
 add a second, besides any existing rolling summary. Retries reuse the frozen plan;
 next lexical turns plan afresh. Natural relevance and live latency still need a canary.
 Both recall auxiliary calls share `summary_timeout_seconds`, rather than each
-adding a fresh full timeout. A timeout cannot erase an already valid rolling
-bridge; it is visible in status and does not create a delivery receipt.
+adding a fresh full timeout. Up to one second (at most one quarter of the
+timeout) is reserved for the existing lexical path. Only verified physical
+delivery can earn a receipt, including when excerpts replace a failed helper.
 Additive correction 19 keeps streamed-value proofs subordinate to real
 canonical members: a rewound giant row remains on disk but creates neither
 member nor child proof; restore/redo revalidates it normally. It does not
