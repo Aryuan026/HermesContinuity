@@ -593,7 +593,7 @@ class ContinuityRuntime:
         result = await self.plugin_llm.acomplete(
             summary_messages,
             max_tokens=int(descriptor.get("max_output_tokens") or 0),
-            timeout=self.summary_timeout_seconds,
+            timeout=min(self.summary_timeout_seconds, descriptor.get("timeout", self.summary_timeout_seconds)),
             purpose=str(descriptor.get("purpose") or "thread_continuity_summary"),
         )
         finish_reason = getattr(result, "finish_reason", None)
@@ -884,13 +884,15 @@ class ContinuityRuntime:
                         and hashes.get("timeline_context_sha256") in allowed):
                     cursor = {key: value for values in (hashes, counts) for key, value in values.items()
                               if key.startswith("timeline_")}
+            diagnostics = {}
             recall = asyncio.run(asyncio.wait_for(build_recall(
                 index, self._summary_call, session_id=session_id, query=query,
                 reference_at=reference_at, estimate_messages=self.estimator,
                 source_token_limit=self.source_token_limit, output_token_limit=available,
                 auxiliary_enabled=self.recall_auxiliary_enabled, recent_query=recent_query,
-                timeline_cursor=cursor),
+                timeline_cursor=cursor, timeout_seconds=self.summary_timeout_seconds, diagnostics=diagnostics),
                 timeout=self.summary_timeout_seconds))
+            plan.recall_reason = diagnostics.get("fallback_reason", "")
             if recall is None:
                 plan.recall_status = "empty"
                 return plan
@@ -912,7 +914,8 @@ class ContinuityRuntime:
                            f"recall_source={_sha256(proof)} "
                            f"bridge_sha256={hashlib.sha256(body.encode('utf-8')).hexdigest()}]")
             recall_only = plan.reason == "foreground_group_limit_exceeded"
-            combined = replace(plan, recall_proof=proof, recall_status="selected",
+            combined = replace(plan, recall_proof=proof,
+                recall_status="lexical_fallback" if plan.recall_reason else "selected",
                 bridge_body=body, marker=marker,
                 # Checkpoint receipts describe its bridge, not unrelated recall.
                 source_ids=plan.source_ids if checkpoint else tuple(recall["source_ids"]),
